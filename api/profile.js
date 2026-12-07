@@ -46,7 +46,12 @@ module.exports = async function handler(req, res) {
   if (!token) return res.status(401).json({ error: 'Token required' });
 
   const payload = verifyToken(token);
-  if (!payload) return res.status(401).json({ error: 'Invalid or expired token' });
+  // Seul un lien de modification (kind « edit », lien magique ou campagne) ouvre la fiche.
+  // Un lien de renouvellement (90 jours) ou de changement de courriel est signe avec le meme
+  // secret : sans ce controle, il donnait le meme acces qu'un lien de modification.
+  if (!payload || payload.kind !== 'edit' || !payload.pageId) {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
 
   try {
     if (req.method === 'GET') {
