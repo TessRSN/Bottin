@@ -260,18 +260,8 @@ const HEADERS = [
   CSV_COL.slug, // Referencement 2026-11 : fin de l'adresse /membre/<slug> (ajoutee en fin, index.html lit par nom)
 ];
 
-// Refonte 2026-11 : mention affichee sur les fiches pour mettre en avant les
-// nouveaux membres et les profils recemment mis a jour. Seule la mention est
-// publiee, jamais la date. « nouveau » = fiche creee depuis moins de
-// NOUVEAU_JOURS ; « maj » = profil modifie par le membre depuis moins de MAJ_JOURS.
-const NOUVEAU_JOURS = 15; // durees choisies par Tess le 2026-11-21
-const MAJ_JOURS = 15;
-function nouveauteOf(m) {
-  const jours = d => { const t = d ? new Date(d).getTime() : NaN; return isNaN(t) ? Infinity : (Date.now() - t) / 86400000; };
-  if (jours(m.creeLe) <= NOUVEAU_JOURS) return 'nouveau';
-  if (jours(m.profilModifie) <= MAJ_JOURS) return 'maj';
-  return '';
-}
+// Mention « nouveau » ou « maj » des fiches : regle et durees dans lib/nouveaute.js.
+const { nouveauteOf } = require('../lib/nouveaute');
 
 // Sensitive columns masked for pending members
 const PLACEHOLDER = {

@@ -1,0 +1,52 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { fauxModule } = require('./aides/reponse');
+
+const ilYA = (jours) => new Date(Date.now() - jours * 86400000).toISOString();
+const jourIlYA = (jours) => ilYA(jours).slice(0, 10);
+
+test('« nouveau » : 30 jours à partir de l\'approbation, jamais à partir de la demande', () => {
+  const { nouveauteOf } = require('../lib/nouveaute');
+  // Demande ancienne, approuvée hier : nouveau.
+  assert.strictEqual(nouveauteOf({ creeLe: ilYA(45), approuveLe: jourIlYA(1) }), 'nouveau');
+  assert.strictEqual(nouveauteOf({ creeLe: ilYA(45), approuveLe: jourIlYA(29) }), 'nouveau');
+  assert.strictEqual(nouveauteOf({ creeLe: ilYA(45), approuveLe: jourIlYA(31) }), '');
+  // Demande récente mais sans date d'approbation : pas de mention.
+  assert.strictEqual(nouveauteOf({ creeLe: ilYA(2), approuveLe: null }), '');
+  assert.strictEqual(nouveauteOf({ creeLe: ilYA(2) }), '');
+  assert.strictEqual(nouveauteOf({ approuveLe: 'pas une date' }), '');
+});
+
+test('« maj » : 15 jours à partir de la modification, et « nouveau » passe avant', () => {
+  const { nouveauteOf } = require('../lib/nouveaute');
+  assert.strictEqual(nouveauteOf({ profilModifie: ilYA(14) }), 'maj');
+  assert.strictEqual(nouveauteOf({ profilModifie: ilYA(16) }), '');
+  assert.strictEqual(nouveauteOf({ approuveLe: jourIlYA(20), profilModifie: ilYA(1) }), 'nouveau');
+  assert.strictEqual(nouveauteOf({ approuveLe: jourIlYA(40), profilModifie: ilYA(1) }), 'maj');
+});
+
+test('le courriel d\'acceptation marqué envoyé note aussi la date d\'approbation, lue ensuite dans la fiche', async () => {
+  const ecritures = [];
+  fauxModule(require.resolve('@notionhq/client'), { Client: class { constructor() { this.pages = { update: async (a) => { ecritures.push(a); } }; } } });
+  delete require.cache[require.resolve('../lib/notion')];
+  const notion = require('../lib/notion');
+  await notion.markAcceptanceEmailSent('fiche-1');
+  assert.strictEqual(ecritures.length, 1);
+  assert.strictEqual(ecritures[0].page_id, 'fiche-1');
+  assert.deepStrictEqual(ecritures[0].properties, { "Email d'acceptation envoyé": { checkbox: true }, 'Approuvé le': { date: { start: new Date().toISOString().slice(0, 10) } } });
+  const m = notion.memberFromPage({ id: 'x', created_time: '2026-11-01T00:00:00.000Z', properties: { 'Approuvé le': { date: { start: '2026-12-10' } } } });
+  assert.strictEqual(m.approuveLe, '2026-12-10');
+  assert.strictEqual(notion.memberFromPage({ id: 'y', properties: {} }).approuveLe, null);
+  delete require.cache[require.resolve('../lib/notion')];
+});
+
+test('si la date d\'approbation ne peut pas s\'écrire, la case est cochée quand même', async () => {
+  const ecritures = [];
+  fauxModule(require.resolve('@notionhq/client'), { Client: class { constructor() { this.pages = { update: async (a) => { ecritures.push(a); if (a.properties['Approuvé le']) throw new Error('colonne absente'); } }; } } });
+  delete require.cache[require.resolve('../lib/notion')];
+  const notion = require('../lib/notion');
+  const erreur = console.error; console.error = () => {};
+  try { await notion.markAcceptanceEmailSent('fiche-2'); } finally { console.error = erreur; }
+  assert.deepStrictEqual(ecritures[1], { page_id: 'fiche-2', properties: { "Email d'acceptation envoyé": { checkbox: true } } });
+  delete require.cache[require.resolve('../lib/notion')];
+});
