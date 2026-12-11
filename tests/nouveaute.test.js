@@ -33,7 +33,15 @@ test('le courriel d\'acceptation marqué envoyé note aussi la date d\'approbati
   await notion.markAcceptanceEmailSent('fiche-1');
   assert.strictEqual(ecritures.length, 1);
   assert.strictEqual(ecritures[0].page_id, 'fiche-1');
-  assert.deepStrictEqual(ecritures[0].properties, { "Email d'acceptation envoyé": { checkbox: true }, 'Approuvé le': { date: { start: new Date().toISOString().slice(0, 10) } } });
+  const jour = new Date().toISOString().slice(0, 10);
+  assert.strictEqual(ecritures[0].properties["Email d'acceptation envoyé"].checkbox, true);
+  assert.strictEqual(ecritures[0].properties['Approuvé le'].date.start, jour);
+  // Les deux ans d'adhésion partent de l'approbation.
+  assert.strictEqual(ecritures[0].properties["Date de début d'adhésion"].date.start, jour);
+  assert.strictEqual(ecritures[0].properties['Date de renouvellement'].date.start, (Number(jour.slice(0, 4)) + 2) + jour.slice(4).replace('02-29', '02-28'));
+  assert.strictEqual(Object.keys(ecritures[0].properties).length, 4);
+  await notion.markAcceptanceEmailSent('fiche-b', '2028-02-29');
+  assert.strictEqual(ecritures[1].properties['Date de renouvellement'].date.start, '2030-02-28');
   const m = notion.memberFromPage({ id: 'x', created_time: '2026-11-01T00:00:00.000Z', properties: { 'Approuvé le': { date: { start: '2026-12-10' } } } });
   assert.strictEqual(m.approuveLe, '2026-12-10');
   assert.strictEqual(notion.memberFromPage({ id: 'y', properties: {} }).approuveLe, null);
