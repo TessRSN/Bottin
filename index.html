@@ -1070,7 +1070,7 @@ const I18N = {
         upload_hint: 'glissez un fichier CSV ici ou cliquez pour sélectionner',
         upload_format: 'Format attendu : CSV exporté de la BD membres (encodage UTF-8)',
         // Card / table labels
-        lbl_status: 'Statut', lbl_expertise: 'Thèmes', lbl_network: 'Réseau',
+        lbl_status: 'Statut', lbl_expertise: 'Thèmes', lbl_network: 'Réseau', lbl_since: 'Membre depuis',
         lbl_project: 'Présentation',
         lbl_see_more: 'Voir plus', lbl_see_less: 'Voir moins',
         lbl_no_institution: 'Institution non renseignée',
@@ -1171,7 +1171,7 @@ const I18N = {
         upload_title: 'Update data:',
         upload_hint: 'drag a CSV file here or click to select',
         upload_format: 'Expected format: CSV exported from the members database (UTF-8 encoding)',
-        lbl_status: 'Status', lbl_expertise: 'Themes', lbl_network: 'Network',
+        lbl_status: 'Status', lbl_expertise: 'Themes', lbl_network: 'Network', lbl_since: 'Member since',
         lbl_project: 'About',
         lbl_see_more: 'See more', lbl_see_less: 'See less',
         lbl_no_institution: 'Institution not provided',
@@ -1355,6 +1355,7 @@ const CONFIG = {
         profilPublic: 'Autorisez-vous le RSN à vous créer un profil de membre public',
         photo: 'Photo', // Phase 3a: adresse du relais /api/photo (vide si pas de photo)
         nouveaute: 'Nouveauté', // Refonte 2026-11 : « nouveau », « maj » ou vide (calcule par /api/export)
+        membreDepuis: 'Membre depuis', // 2026-12-11 : AAAA-MM de la premiere adhesion, vide si inconnue
         slug: 'Slug' // Referencement 2026-11 : fin de l'adresse /membre/<slug> des fiches publiques (calcule par /api/export)
     }
 };
@@ -1563,6 +1564,7 @@ function loadMembers(data) {
             cv: (m[C.cv]||'').trim(),
             photo: (m[C.photo]||'').trim(),
             news: (m[C.nouveaute]||'').trim(), // 'nouveau', 'maj' ou ''
+            membreDepuis: (m[C.membreDepuis]||'').trim(),
             slug: (m[C.slug]||'').trim(), // adresse de la fiche, fournie par le serveur pour les membres publics
             reseau: (m[C.reseau]||'').trim(),
             etudiants: (m[C.etudiants]||'').trim(),
@@ -3634,6 +3636,8 @@ function showMemberPopup(name) {
     if (m.statut) details.push(`<div class="card-detail"><span class="dl">${tr('lbl_status')}</span><span>${esc(trStatut(m.statut))}</span></div>`);
     if (expertiseText) details.push(`<div class="card-detail"><span class="dl">${tr('lbl_expertise')}</span><div style="min-width:0;flex:1">${clampedTextHtml(expertiseText, 260)}</div></div>`);
     if (m.reseau) details.push(`<div class="card-detail"><span class="dl">${tr('lbl_network')}</span><span>${esc(m.reseau)}</span></div>`);
+    const depuis = moisAnnee(m.membreDepuis);
+    if (depuis) details.push(`<div class="card-detail"><span class="dl">${tr('lbl_since')}</span><span>${esc(depuis)}</span></div>`);
     if (m.projet) {
         details.push(`<div class="card-detail" style="flex-direction:column;gap:0.15rem"><span class="dl">${tr('lbl_project')}</span>${clampedTextHtml(m.projet, 260)}</div>`);
     }
@@ -4223,6 +4227,12 @@ function statFilterMatch(m) {
 }
 // Mention « Nouveau membre » / « Profil mis à jour » a cote d'un nom (fenetre d'un etablissement sur la carte)
 const NEWS_HEX = { nouveau: '#d6336c', maj: '#7048e8' };
+// « 2025-05 » → « mai 2025 » / « May 2025 » ; vide si la valeur n'a pas cette forme.
+function moisAnnee(v) {
+    const x = /^(\d{4})-(\d{2})$/.exec(v || '');
+    if (!x || +x[2] < 1 || +x[2] > 12) return '';
+    return new Date(Date.UTC(+x[1], +x[2] - 1, 15)).toLocaleDateString(currentLang === 'en' ? 'en-CA' : 'fr-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
 function newsMention(m) {
     if (m.news === 'nouveau') return ` <span class="news-inline">${tr('news_new')}</span>`;
     if (m.news === 'maj') return ` <span class="news-inline news-maj">${tr('news_updated')}</span>`;

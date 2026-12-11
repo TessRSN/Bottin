@@ -258,6 +258,7 @@ const HEADERS = [
   CSV_COL.photo, // Phase 3a: adresse du relais photo (ajoutee en fin, index.html lit par nom)
   CSV_COL.nouveaute, // Refonte 2026-11 : « nouveau » ou « maj » (ajoutee en fin, index.html lit par nom)
   CSV_COL.slug, // Referencement 2026-11 : fin de l'adresse /membre/<slug> (ajoutee en fin, index.html lit par nom)
+  CSV_COL.membreDepuis, // 2026-12-11 : AAAA-MM de la premiere adhesion (ajoutee en fin, index.html lit par nom)
 ];
 
 // Mention « nouveau » ou « maj » des fiches : regle et durees dans lib/nouveaute.js.
@@ -333,6 +334,8 @@ function memberToCSVRow(m, consent) {
     [CSV_COL.nouveaute]: nouveauteOf(m),
     // Pose par assignSlugs sur les seuls membres publics ; vide pour les autres.
     [CSV_COL.slug]: m.slug || '',
+    // Le mois et l'annee seulement, jamais le jour.
+    [CSV_COL.membreDepuis]: /^\d{4}-\d{2}/.test(m.membreDepuis || '') ? m.membreDepuis.slice(0, 7) : '',
   };
 
   return row;
@@ -345,6 +348,7 @@ function maskSensitive(row) {
     CSV_COL.reseau, CSV_COL.themes, CSV_COL.projet,
     CSV_COL.etudiants, CSV_COL.refere, CSV_COL.orcid, CSV_COL.cv,
     CSV_COL.evaluateur, CSV_COL.photo, CSV_COL.nouveaute, CSV_COL.slug,
+    CSV_COL.membreDepuis,
   ];
   for (const col of sensitive) {
     row[col] = PLACEHOLDER[col] || '';
@@ -604,7 +608,7 @@ module.exports = async function handler(req, res) {
           // Phase 2h (2026-05-04): on passe le type d'adhesion pour personnaliser
           // le bandeau "Vous etes actuellement inscrit·e comme..." en haut du courriel.
           await sendAcceptanceEmail(m.email, m.prenom, m.type);
-          await markAcceptanceEmailSent(m.id);
+          await markAcceptanceEmailSent(m.id, undefined, { dejaMembreDepuis: !!m.membreDepuis });
           emailsSent++;
           remainingBudget--;
           console.log(`[export] Acceptance email sent to ${m.email}`);

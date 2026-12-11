@@ -39,9 +39,15 @@ test('le courriel d\'acceptation marqué envoyé note aussi la date d\'approbati
   // Les deux ans d'adhésion partent de l'approbation.
   assert.strictEqual(ecritures[0].properties["Date de début d'adhésion"].date.start, jour);
   assert.strictEqual(ecritures[0].properties['Date de renouvellement'].date.start, (Number(jour.slice(0, 4)) + 2) + jour.slice(4).replace('02-29', '02-28'));
-  assert.strictEqual(Object.keys(ecritures[0].properties).length, 4);
+  // Première adhésion : écrite à la première approbation, jamais par-dessus une date existante.
+  assert.strictEqual(ecritures[0].properties['Membre depuis'].date.start, jour);
+  assert.strictEqual(Object.keys(ecritures[0].properties).length, 5);
+  await notion.markAcceptanceEmailSent('fiche-c', '2027-01-05', { dejaMembreDepuis: true });
+  assert.strictEqual(ecritures[1].properties['Membre depuis'], undefined);
+  assert.strictEqual(ecritures[1].properties['Approuvé le'].date.start, '2027-01-05');
+  assert.strictEqual(notion.memberFromPage({ id: 'z', properties: { 'Membre depuis': { date: { start: '2024-11-24' } } } }).membreDepuis, '2024-11-24');
   await notion.markAcceptanceEmailSent('fiche-b', '2028-02-29');
-  assert.strictEqual(ecritures[1].properties['Date de renouvellement'].date.start, '2030-02-28');
+  assert.strictEqual(ecritures[2].properties['Date de renouvellement'].date.start, '2030-02-28');
   const m = notion.memberFromPage({ id: 'x', created_time: '2026-11-01T00:00:00.000Z', properties: { 'Approuvé le': { date: { start: '2026-12-10' } } } });
   assert.strictEqual(m.approuveLe, '2026-12-10');
   assert.strictEqual(notion.memberFromPage({ id: 'y', properties: {} }).approuveLe, null);
@@ -57,4 +63,14 @@ test('si la date d\'approbation ne peut pas s\'écrire, la case est cochée quan
   try { await notion.markAcceptanceEmailSent('fiche-2'); } finally { console.error = erreur; }
   assert.deepStrictEqual(ecritures[1], { page_id: 'fiche-2', properties: { "Email d'acceptation envoyé": { checkbox: true } } });
   delete require.cache[require.resolve('../lib/notion')];
+});
+
+test('« Membre depuis » : la page de profil montre le mois et l\'année, jamais le jour', () => {
+  const { modalHtml } = require('../lib/public-page');
+  const base = { id: 'a', prenom: 'Essai', nom: 'Personne', type: 'Régulier' };
+  const avec = modalHtml({ ...base, membreDepuis: '2024-11-24' });
+  assert.match(avec, /Membre depuis<\/span><span>novembre 2024</);
+  assert.ok(!avec.includes('2024-11-24') && !avec.includes('24 novembre'));
+  assert.ok(!modalHtml(base).includes('Membre depuis'));
+  assert.ok(!modalHtml({ ...base, membreDepuis: 'n\'importe quoi' }).includes('Membre depuis'));
 });
